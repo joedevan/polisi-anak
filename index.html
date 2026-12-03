@@ -77,11 +77,35 @@
       color: #f8fafc;
       font-size: 14px;
       outline: none;
+      user-select: text;
     }
     .card input:focus, .card select:focus { border-color: #3b82f6; }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .input-row input { flex: 1; }
+    .btn-mini {
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
     .status-pill {
-      font-size: 12px; padding: 8px 10px; border-radius: 10px;
+      font-size: 12px; line-height: 1.45; padding: 9px 11px; border-radius: 10px;
       background: rgba(34,197,94,0.12); color: #86efac; border: 1px solid rgba(34,197,94,0.25);
+      word-break: break-word;
     }
     .status-pill.warn {
       background: rgba(245,158,11,0.12); color: #fcd34d; border-color: rgba(245,158,11,0.25);
@@ -108,9 +132,9 @@
     .btn-primary:active { transform: scale(0.98); }
     .btn-secondary {
       width: 100%;
-      padding: 14px;
+      padding: 13px;
       border: 1px solid #334155;
-      border-radius: 16px;
+      border-radius: 14px;
       background: #1e293b;
       color: #e2e8f0;
       font-size: 14px;
@@ -122,6 +146,11 @@
       gap: 8px;
     }
     .btn-secondary:active { transform: scale(0.98); }
+    .btn-save {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
     .hidden { display: none !important; }
     .countdown-box {
       text-align: center;
@@ -131,6 +160,13 @@
       border: 1px solid rgba(59,130,246,0.35);
       font-size: 14px;
       color: #bfdbfe;
+    }
+    .version-tag {
+      margin-top: auto;
+      text-align: center;
+      font-size: 11px;
+      color: #64748b;
+      padding-top: 8px;
     }
 
     /* RINGING & CALL SCREENS */
@@ -264,19 +300,27 @@
       <button class="btn-gear" id="btnToggleSettings">Pengaturan API</button>
     </div>
 
-    <div id="apiStatus" class="status-pill warn">API Key belum diisi. Klik "Pengaturan API" di kanan atas.</div>
+    <div id="apiStatus" class="status-pill warn">API Key belum diisi. Masukkan di bawah lalu tekan Simpan.</div>
 
-    <!-- PANEL PENGATURAN API (TERSEMBUNYI JIKA SUDAH DISIMPAN) -->
+    <!-- PANEL PENGATURAN API -->
     <div id="settingsCard" class="card hidden">
       <label for="inputApiKey">Gemini API Key (Disimpan Lokal di HP Ini Saja)</label>
-      <input type="password" id="inputApiKey" placeholder="Tempel kode ... di sini" autocomplete="off" />
+      <div class="input-row">
+        <input type="password" id="inputApiKey" placeholder="Tempel API Key Gemini di sini" autocomplete="off" spellcheck="false" />
+        <button type="button" class="btn-mini" id="btnShowKey">Lihat</button>
+      </div>
+
       <label for="inputVoice">Karakter Suara Pak Polisi</label>
       <select id="inputVoice">
-        <option value="Fenrir">Fenrir - Tegas & Berat (Disarankan)</option>
-        <option value="Charon">Charon - Berwibawa & Tenang</option>
-        <option value="Orus">Orus - Ramah & Mengayomi</option>
+        <option value="Fenrir">Fenrir - Tegas &amp; Berat (Disarankan)</option>
+        <option value="Charon">Charon - Berwibawa &amp; Tenang</option>
+        <option value="Orus">Orus - Ramah &amp; Mengayomi</option>
       </select>
-      <button class="btn-secondary" id="btnSaveApi">Simpan Pengaturan</button>
+
+      <div class="btn-row">
+        <button type="button" class="btn-secondary btn-save" id="btnSaveApi">Simpan</button>
+        <button type="button" class="btn-secondary" id="btnTestApi">Tes API Key</button>
+      </div>
     </div>
 
     <!-- PANEL SKENARIO -->
@@ -292,23 +336,25 @@
         <option value="tidur">Susah tidur malam / tidak mau tidur siang</option>
         <option value="rewel">Nakal, rewel, atau tidak mau dengar orang tua</option>
         <option value="mandi">Susah disuruh mandi</option>
-        <option value="pujian">Mode Pujian (Anak sudah pintar & menurut)</option>
+        <option value="pujian">Mode Pujian (Anak sudah pintar &amp; menurut)</option>
       </select>
     </div>
 
     <div id="errorBox" class="status-pill err hidden"></div>
     <div id="countdownBox" class="countdown-box hidden"></div>
 
-    <button class="btn-primary" id="btnCallNow">
+    <button type="button" class="btn-primary" id="btnCallNow">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
         <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
       </svg>
       Telepon Polisi Sekarang
     </button>
 
-    <button class="btn-secondary" id="btnIncomingTimer">
+    <button type="button" class="btn-secondary" id="btnIncomingTimer">
       Polisi Nelpon Masuk (Timer 5 Detik)
     </button>
+
+    <div class="version-tag">Polisi Anak PWA • Versi 2.0</div>
   </div>
 
   <!-- LAYAR 2: PANGGILAN MASUK (BERDERING) -->
@@ -330,7 +376,7 @@
 
     <div class="incoming-actions">
       <div class="round-btn-wrap">
-        <button class="round-btn btn-decline" id="btnDeclineIncoming" aria-label="Tolak">
+        <button type="button" class="round-btn btn-decline" id="btnDeclineIncoming" aria-label="Tolak">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" style="transform: rotate(135deg);">
             <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
           </svg>
@@ -338,7 +384,7 @@
         <span>Tolak</span>
       </div>
       <div class="round-btn-wrap">
-        <button class="round-btn btn-accept" id="btnAcceptIncoming" aria-label="Terima">
+        <button type="button" class="round-btn btn-accept" id="btnAcceptIncoming" aria-label="Terima">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
             <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
           </svg>
@@ -370,7 +416,7 @@
 
     <div>
       <div class="controls-grid">
-        <button class="ctrl-item" id="btnMute">
+        <button type="button" class="ctrl-item" id="btnMute">
           <div class="ctrl-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
@@ -380,7 +426,7 @@
           <span id="labelMute">Bisukan</span>
         </button>
 
-        <button class="ctrl-item" id="btnHT">
+        <button type="button" class="ctrl-item" id="btnHT">
           <div class="ctrl-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="7" y="7" width="10" height="14" rx="2"/>
@@ -390,7 +436,7 @@
           <span>Radio HT</span>
         </button>
 
-        <button class="ctrl-item active" id="btnSpeaker">
+        <button type="button" class="ctrl-item active" id="btnSpeaker">
           <div class="ctrl-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
@@ -400,7 +446,7 @@
           <span>Speaker</span>
         </button>
 
-        <button class="ctrl-item" id="btnSiren">
+        <button type="button" class="ctrl-item" id="btnSiren">
           <div class="ctrl-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M7 18v-5a5 5 0 0110 0v5"/>
@@ -410,7 +456,7 @@
           <span>Sirine</span>
         </button>
 
-        <button class="ctrl-item" id="btnKeypad">
+        <button type="button" class="ctrl-item" id="btnKeypad">
           <div class="ctrl-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
               <circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="7" r="1.7"/><circle cx="17" cy="7" r="1.7"/>
@@ -421,7 +467,7 @@
           <span>Keypad</span>
         </button>
 
-        <button class="ctrl-item" id="btnHold">
+        <button type="button" class="ctrl-item" id="btnHold">
           <div class="ctrl-circle">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="6" y="5" width="4" height="14" rx="1"/>
@@ -433,7 +479,7 @@
       </div>
 
       <div class="hangup-wrap">
-        <button class="btn-hangup" id="btnHangup" aria-label="Tutup Telepon">
+        <button type="button" class="btn-hangup" id="btnHangup" aria-label="Tutup Telepon">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" style="transform: rotate(135deg);">
             <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
           </svg>
@@ -451,6 +497,7 @@
   let micStream = null;
   let micSource = null;
   let micProcessor = null;
+  let silentGain = null;
   let nextPlayTime = 0;
   let activeSources = [];
   let isMuted = false;
@@ -462,25 +509,33 @@
   let incomingRingTimer = null;
   let incomingVibrateTimer = null;
   let countdownInterval = null;
+  let micStartTimer = null;
   let wakeLock = null;
   let cachedLiveModel = null;
 
-  // Muat pengaturan tersimpan
+  function cleanApiKey(raw) {
+    return (raw || '').replace(/\s+/g, '');
+  }
+
+  function setStatus(text, type = 'ok') {
+    const el = $('apiStatus');
+    el.className = type === 'ok' ? 'status-pill' : type === 'warn' ? 'status-pill warn' : 'status-pill err';
+    el.textContent = text;
+  }
+
   function loadSettings() {
-    const savedKey = localStorage.getItem('polisi_gemini_key') || '';
+    const savedKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
     const savedVoice = localStorage.getItem('polisi_voice') || 'Fenrir';
     const savedChild = localStorage.getItem('polisi_child') || '';
     $('inputApiKey').value = savedKey;
     $('inputVoice').value = savedVoice;
     $('inputChildName').value = savedChild;
 
-    if (savedKey.startsWith('')) {
-      $('apiStatus').className = 'status-pill';
-      $('apiStatus').textContent = 'API Key tersimpan aman di HP ini. Siap menelepon.';
+    if (savedKey.length >= 15) {
+      setStatus('API Key tersimpan aman di HP ini. Siap menelepon.', 'ok');
       $('settingsCard').classList.add('hidden');
     } else {
-      $('apiStatus').className = 'status-pill warn';
-      $('apiStatus').textContent = 'API Key belum diisi. Masukkan di bawah lalu tekan Simpan.';
+      setStatus('API Key belum diisi. Masukkan di bawah lalu tekan Simpan.', 'warn');
       $('settingsCard').classList.remove('hidden');
     }
   }
@@ -513,7 +568,7 @@
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.value = 425; // Frekuensi nada sambung telepon Indonesia
+    osc.frequency.value = 425;
     const now = ctx.currentTime;
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
@@ -578,8 +633,7 @@
 
   function playHTSound() {
     const ctx = ensureAudioCtx();
-    // Bunyi "krrk..." radio HT + roger beep
-    const bufferSize = ctx.sampleRate * 0.28;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.28);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
@@ -663,6 +717,7 @@
 
   function playPCM24k(base64Data, sampleRate = 24000) {
     if (!audioCtx || isClosing) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const bin = atob(base64Data);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -696,28 +751,33 @@
   }
 
   // ===== CARI MODEL LIVE API AKTIF SECARA OTOMATIS =====
-  async function findLiveModel(apiKey) {
-    if (cachedLiveModel) return cachedLiveModel;
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-      if (!res.ok) throw new Error('API Key tidak valid atau ditolak server.');
-      const data = await res.json();
-      const liveModels = (data.models || []).filter(m =>
-        Array.isArray(m.supportedGenerationMethods) &&
-        m.supportedGenerationMethods.includes('bidiGenerateContent')
-      );
-      if (liveModels.length > 0) {
-        liveModels.sort((a, b) => {
-          const score = (n) => (n.includes('2.5') && n.includes('native-audio') ? 0 : n.includes('native-audio') ? 1 : n.includes('live') ? 2 : 3);
-          return score(a.name) - score(b.name);
-        });
-        cachedLiveModel = liveModels[0].name;
-        return cachedLiveModel;
-      }
-    } catch (e) {
-      throw e;
+  async function findLiveModel(apiKey, forceRefresh = false) {
+    if (cachedLiveModel && !forceRefresh) return cachedLiveModel;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = (data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+      throw new Error(`API Key ditolak Google: ${detail}`);
     }
-    return 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+    const liveModels = (data.models || []).filter(m =>
+      Array.isArray(m.supportedGenerationMethods) &&
+      m.supportedGenerationMethods.includes('bidiGenerateContent')
+    );
+    if (liveModels.length === 0) {
+      throw new Error('API Key valid, tetapi belum ditemukan model Live Audio (bidiGenerateContent) di akun ini.');
+    }
+    liveModels.sort((a, b) => {
+      const score = (n) => {
+        if (n.includes('2.5') && n.includes('native-audio')) return 0;
+        if (n.includes('native-audio')) return 1;
+        if (n.includes('live')) return 2;
+        if (n.includes('2.0-flash')) return 3;
+        return 4;
+      };
+      return score(a.name) - score(b.name);
+    });
+    cachedLiveModel = liveModels[0].name;
+    return cachedLiveModel;
   }
 
   function buildSystemInstruction() {
@@ -745,8 +805,8 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
   // ===== MULAI PANGGILAN LIVE =====
   async function startCall(withRingback) {
     showError('');
-    const apiKey = (localStorage.getItem('polisi_gemini_key') || '').trim();
-    if (!apiKey) {
+    const apiKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
+    if (apiKey.length < 15) {
       showError('Masukkan dan simpan Gemini API Key terlebih dahulu.');
       $('settingsCard').classList.remove('hidden');
       return;
@@ -766,7 +826,6 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
 
     if (withRingback) startRingback();
 
-    // Cegah layar HP mati sendiri
     if ('wakeLock' in navigator) {
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
     }
@@ -782,9 +841,7 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
         playPickupClick();
         $('callAvatarWrap').classList.remove('pulsing');
         startDurationTimer();
-        startMicStreaming();
 
-        // Pemicu sapaan pembuka Pak Polisi
         if (ws && ws.readyState === WebSocket.OPEN) {
           const jam = new Date().getHours();
           const waktu = jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam';
@@ -798,6 +855,11 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
             }
           }));
         }
+
+        // Jeda singkat 700ms supaya bunyi "klik" tidak memotong sapaan awal AI
+        micStartTimer = setTimeout(() => {
+          if (!isClosing) startMicStreaming();
+        }, 700);
       }
     };
 
@@ -809,6 +871,7 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       micStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
       });
+      ensureAudioCtx();
 
       const modelName = await findLiveModel(apiKey);
       const voiceName = localStorage.getItem('polisi_voice') || 'Fenrir';
@@ -867,13 +930,13 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       };
 
       ws.onerror = () => {
-        if (!isClosing) endCall('Gagal terhubung ke server Gemini. Periksa internet atau API Key Anda.');
+        if (!isClosing) endCall('Gagal terhubung ke WebSocket Gemini. Cek koneksi internet atau coba Tes API Key.');
       };
 
       ws.onclose = (e) => {
         if (!isClosing) {
-          const reason = e.reason ? ` (${e.reason})` : '';
-          endCall(isCallConnected ? '' : `Panggilan terputus sebelum tersambung${reason}. Pastikan API Key aktif.`);
+          const reason = e.reason ? ` - ${e.reason}` : '';
+          endCall(`Panggilan terputus (Kode ${e.code}${reason}).`);
         }
       };
     } catch (err) {
@@ -882,9 +945,12 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
   }
 
   function startMicStreaming() {
-    if (!micStream || !audioCtx) return;
+    if (!micStream || !audioCtx || isClosing) return;
     micSource = audioCtx.createMediaStreamSource(micStream);
     micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+    silentGain = audioCtx.createGain();
+    silentGain.gain.value = 0;
+
     micProcessor.onaudioprocess = (e) => {
       if (isMuted || isClosing || !ws || ws.readyState !== WebSocket.OPEN) return;
       const input = e.inputBuffer.getChannelData(0);
@@ -896,8 +962,10 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
         }
       }));
     };
+
     micSource.connect(micProcessor);
-    micProcessor.connect(audioCtx.destination);
+    micProcessor.connect(silentGain);
+    silentGain.connect(audioCtx.destination);
   }
 
   function startDurationTimer() {
@@ -918,8 +986,10 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     stopIncomingRing();
     stopAllPlayback();
 
+    if (micStartTimer) { clearTimeout(micStartTimer); micStartTimer = null; }
     if (durationTimer) { clearInterval(durationTimer); durationTimer = null; }
     if (micProcessor) { try { micProcessor.disconnect(); } catch (_) {} micProcessor = null; }
+    if (silentGain) { try { silentGain.disconnect(); } catch (_) {} silentGain = null; }
     if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
@@ -934,12 +1004,20 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     $('settingsCard').classList.toggle('hidden');
   };
 
+  $('btnShowKey').onclick = () => {
+    const inp = $('inputApiKey');
+    const hidden = inp.type === 'password';
+    inp.type = hidden ? 'text' : 'password';
+    $('btnShowKey').textContent = hidden ? 'Tutup' : 'Lihat';
+  };
+
   $('btnSaveApi').onclick = () => {
-    const key = $('inputApiKey').value.trim();
-    if (key.length < 20) {
-  showError('API Key belum lengkap. Pastikan menyalin seluruh kuncinya.');
-  return;
-}
+    const key = cleanApiKey($('inputApiKey').value);
+    if (key.length < 15) {
+      showError('API Key terlalu pendek. Pastikan menyalin seluruh kuncinya dari Google AI Studio.');
+      return;
+    }
+    $('inputApiKey').value = key;
     localStorage.setItem('polisi_gemini_key', key);
     localStorage.setItem('polisi_voice', $('inputVoice').value);
     cachedLiveModel = null;
@@ -947,12 +1025,31 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     loadSettings();
   };
 
+  $('btnTestApi').onclick = async () => {
+    showError('');
+    const key = cleanApiKey($('inputApiKey').value || localStorage.getItem('polisi_gemini_key'));
+    if (key.length < 15) {
+      showError('Tempel API Key terlebih dahulu sebelum mengetes.');
+      return;
+    }
+    setStatus('Sedang mengecek API Key ke server Google...', 'warn');
+    try {
+      const model = await findLiveModel(key, true);
+      localStorage.setItem('polisi_gemini_key', key);
+      localStorage.setItem('polisi_voice', $('inputVoice').value);
+      setStatus(`Berhasil! Model siap dipakai: ${model.replace('models/', '')}`, 'ok');
+    } catch (err) {
+      setStatus('Tes API Key gagal. Lihat pesan error di bawah.', 'err');
+      showError(err.message);
+    }
+  };
+
   $('btnCallNow').onclick = () => startCall(true);
 
   $('btnIncomingTimer').onclick = () => {
     showError('');
-    const apiKey = (localStorage.getItem('polisi_gemini_key') || '').trim();
-    if (!apiKey) {
+    const apiKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
+    if (apiKey.length < 15) {
       showError('Masukkan dan simpan Gemini API Key terlebih dahulu.');
       $('settingsCard').classList.remove('hidden');
       return;
