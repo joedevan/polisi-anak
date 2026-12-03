@@ -297,7 +297,7 @@
           <p>Simulasi Panggilan Suara AI</p>
         </div>
       </div>
-      <button class="btn-gear" id="btnToggleSettings">Pengaturan API</button>
+      <button type="button" class="btn-gear" id="btnToggleSettings">Pengaturan API</button>
     </div>
 
     <div id="apiStatus" class="status-pill warn">API Key belum diisi. Masukkan di bawah lalu tekan Simpan.</div>
@@ -310,7 +310,14 @@
         <button type="button" class="btn-mini" id="btnShowKey">Lihat</button>
       </div>
 
-      <label for="inputVoice">Karakter Suara Pak Polisi</label>
+      <label for="inputMode">Mode Suara Panggilan</label>
+      <select id="inputMode">
+        <option value="auto">Otomatis (Live Audio, cadangan Standar)</option>
+        <option value="live">Live Audio Real-Time (Suara Paling Natural)</option>
+        <option value="standard">Mode Standar (Gemini Flash + Suara HP)</option>
+      </select>
+
+      <label for="inputVoice">Karakter Suara Pak Polisi (Mode Live)</label>
       <select id="inputVoice">
         <option value="Fenrir">Fenrir - Tegas &amp; Berat (Disarankan)</option>
         <option value="Charon">Charon - Berwibawa &amp; Tenang</option>
@@ -354,7 +361,7 @@
       Polisi Nelpon Masuk (Timer 5 Detik)
     </button>
 
-    <div class="version-tag">Polisi Anak PWA • Versi 2.0</div>
+    <div class="version-tag">Polisi Anak PWA • Versi 2.1</div>
   </div>
 
   <!-- LAYAR 2: PANGGILAN MASUK (BERDERING) -->
@@ -511,7 +518,14 @@
   let countdownInterval = null;
   let micStartTimer = null;
   let wakeLock = null;
-  let cachedLiveModel = null;
+  let cachedCapabilities = null;
+
+  // State Mode Standar (Cadangan)
+  let recognition = null;
+  let isStandardSpeaking = false;
+  let isStandardBusy = false;
+  let standardRestartTimer = null;
+  let chatHistory = [];
 
   function cleanApiKey(raw) {
     return (raw || '').replace(/\s+/g, '');
@@ -526,9 +540,11 @@
   function loadSettings() {
     const savedKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
     const savedVoice = localStorage.getItem('polisi_voice') || 'Fenrir';
+    const savedMode = localStorage.getItem('polisi_mode') || 'auto';
     const savedChild = localStorage.getItem('polisi_child') || '';
     $('inputApiKey').value = savedKey;
     $('inputVoice').value = savedVoice;
+    $('inputMode').value = savedMode;
     $('inputChildName').value = savedChild;
 
     if (savedKey.length >= 15) {
@@ -631,9 +647,9 @@
     if (navigator.vibrate) navigator.vibrate(0);
   }
 
-  function playHTSound() {
+  function playHTSound(volumeScale = 1) {
     const ctx = ensureAudioCtx();
-    const bufferSize = Math.floor(ctx.sampleRate * 0.28);
+    const bufferSize = Math.floor(ctx.sampleRate * 0.24);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
@@ -643,19 +659,19 @@
     filter.type = 'bandpass';
     filter.frequency.value = 1800;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.35, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.28);
+    gain.gain.setValueAtTime(0.32 * volumeScale, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.24);
     noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
     noise.start();
 
     const beep = ctx.createOscillator();
     const bGain = ctx.createGain();
     beep.frequency.value = 1480;
-    bGain.gain.setValueAtTime(0.16, ctx.currentTime + 0.26);
-    bGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.36);
+    bGain.gain.setValueAtTime(0.14 * volumeScale, ctx.currentTime + 0.22);
+    bGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.31);
     beep.connect(bGain); bGain.connect(ctx.destination);
-    beep.start(ctx.currentTime + 0.26);
-    beep.stop(ctx.currentTime + 0.37);
+    beep.start(ctx.currentTime + 0.22);
+    beep.stop(ctx.currentTime + 0.32);
   }
 
   function playSirenSound() {
@@ -678,7 +694,7 @@
     osc.stop(now + 0.96);
   }
 
-  // ===== PEMROSESAN AUDIO PCM =====
+  // ===== PEMROSESAN AUDIO PCM (MODE LIVE) =====
   function downsampleTo16k(buffer, inputRate) {
     if (inputRate === 16000) return buffer;
     const ratio = inputRate / 16000;
@@ -712,6 +728,7 @@
     activeSources.forEach(src => { try { src.stop(); } catch (_) {} });
     activeSources = [];
     nextPlayTime = 0;
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
     setSpeakingUI(false);
   }
 
@@ -750,34 +767,94 @@
     $('callAvatarWrap').classList.toggle('pulsing', speaking);
   }
 
-  // ===== CARI MODEL LIVE API AKTIF SECARA OTOMATIS =====
-  async function findLiveModel(apiKey, forceRefresh = false) {
-    if (cachedLiveModel && !forceRefresh) return cachedLiveModel;
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const detail = (data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
-      throw new Error(`API Key ditolak Google: ${detail}`);
+  // ===== AMBIL SELURUH MODEL (TERMASUK HALAMAN BERIKUTNYA) =====
+  async function fetchAllModels(apiKey, apiVersion) {
+    let all = [];
+    let pageToken = '';
+    for (let page = 0; page < 10; page++) {
+      const url = `https://generativelanguage.googleapis.com/${apiVersion}/models?pageSize=1000&key=${encodeURIComponent(apiKey)}`
+        + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+      const res = await fetch(url);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const detail = (data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+        throw new Error(`API Key ditolak Google (${apiVersion}): ${detail}`);
+      }
+      if (Array.isArray(data.models)) all = all.concat(data.models);
+      if (!data.nextPageToken) break;
+      pageToken = data.nextPageToken;
     }
-    const liveModels = (data.models || []).filter(m =>
-      Array.isArray(m.supportedGenerationMethods) &&
-      m.supportedGenerationMethods.includes('bidiGenerateContent')
-    );
-    if (liveModels.length === 0) {
-      throw new Error('API Key valid, tetapi belum ditemukan model Live Audio (bidiGenerateContent) di akun ini.');
-    }
+    return all;
+  }
+
+  function pickBestLiveModel(models) {
+    const liveModels = models.filter(m => {
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      const n = (m.name || '').toLowerCase();
+      return methods.includes('bidiGenerateContent') || n.includes('native-audio') || n.includes('-live-');
+    });
+    if (liveModels.length === 0) return null;
     liveModels.sort((a, b) => {
       const score = (n) => {
-        if (n.includes('2.5') && n.includes('native-audio')) return 0;
-        if (n.includes('native-audio')) return 1;
-        if (n.includes('live')) return 2;
-        if (n.includes('2.0-flash')) return 3;
+        const s = n.toLowerCase();
+        if (s.includes('2.5') && s.includes('native-audio')) return 0;
+        if (s.includes('native-audio')) return 1;
+        if (s.includes('live')) return 2;
+        if (s.includes('2.0-flash-exp')) return 3;
         return 4;
       };
       return score(a.name) - score(b.name);
     });
-    cachedLiveModel = liveModels[0].name;
-    return cachedLiveModel;
+    return liveModels[0].name;
+  }
+
+  function pickBestTextModel(models) {
+    const textModels = models.filter(m => {
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      const n = (m.name || '').toLowerCase();
+      return methods.includes('generateContent') && n.includes('gemini') && !n.includes('tts') && !n.includes('image') && !n.includes('embedding');
+    });
+    if (textModels.length === 0) return null;
+    textModels.sort((a, b) => {
+      const score = (n) => {
+        const s = n.toLowerCase();
+        if (s === 'models/gemini-2.5-flash') return 0;
+        if (s.includes('2.5-flash') && !s.includes('lite')) return 1;
+        if (s === 'models/gemini-2.0-flash') return 2;
+        if (s.includes('flash')) return 3;
+        return 4;
+      };
+      return score(a.name) - score(b.name);
+    });
+    return textModels[0].name;
+  }
+
+  async function detectCapabilities(apiKey, forceRefresh = false) {
+    if (cachedCapabilities && !forceRefresh) return cachedCapabilities;
+
+    const betaModels = await fetchAllModels(apiKey, 'v1beta');
+    let liveModel = pickBestLiveModel(betaModels);
+    let liveApiVersion = 'v1beta';
+    const textModel = pickBestTextModel(betaModels);
+
+    if (!liveModel) {
+      try {
+        const alphaModels = await fetchAllModels(apiKey, 'v1alpha');
+        const alphaLive = pickBestLiveModel(alphaModels);
+        if (alphaLive) {
+          liveModel = alphaLive;
+          liveApiVersion = 'v1alpha';
+        }
+      } catch (_) {}
+    }
+
+    cachedCapabilities = {
+      liveModel,
+      liveApiVersion,
+      textModel,
+      totalModels: betaModels.length
+    };
+    return cachedCapabilities;
   }
 
   function buildSystemInstruction() {
@@ -797,12 +874,13 @@
 Gaya bicara:
 - Bahasa Indonesia lisan yang sangat natural, manusiawi, tegas namun tetap hangat, mendidik, dan tidak menakut-nakuti secara kasar atau mengancam kekerasan/penjara.
 - Bicara singkat dan padat: maksimal 1 sampai 2 kalimat saja setiap giliran agar terasa seperti percakapan telepon sungguhan dan memberi ruang orang tua/anak menyahut.
+- Jangan pakai format markdown, bintang, atau emoji.
 - Tanggap langsung terhadap ucapan orang tua maupun suara anak. Jika anak menjawab atau merengek, ajak bicara langsung dengan sabar dan berwibawa.
 - Jangan pernah menyebutkan bahwa kamu adalah AI atau asisten virtual.
 Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
   }
 
-  // ===== MULAI PANGGILAN LIVE =====
+  // ===== MULAI PANGGILAN (OTOMATIS PILIH LIVE ATAU STANDAR) =====
   async function startCall(withRingback) {
     showError('');
     const apiKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
@@ -820,6 +898,8 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     $('labelMute').textContent = 'Bisukan';
 
     ensureAudioCtx();
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.getVoices(); } catch (_) {} }
+
     showScreen('screen-call');
     $('callStatusText').textContent = withRingback ? 'Memanggil...' : 'Menyambungkan...';
     $('callAvatarWrap').classList.add('pulsing');
@@ -830,6 +910,37 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
     }
 
+    try {
+      const caps = await detectCapabilities(apiKey);
+      const preferredMode = localStorage.getItem('polisi_mode') || 'auto';
+
+      let useLive = false;
+      if (preferredMode === 'live') {
+        if (!caps.liveModel) {
+          throw new Error('Mode Live Audio dipilih, tetapi model Live Audio tidak ditemukan di akun ini. Ganti Mode Suara ke "Otomatis" atau "Mode Standar".');
+        }
+        useLive = true;
+      } else if (preferredMode === 'auto') {
+        useLive = Boolean(caps.liveModel);
+      } else {
+        useLive = false;
+      }
+
+      if (useLive) {
+        await startLiveCall(apiKey, caps.liveModel, caps.liveApiVersion, withRingback);
+      } else {
+        if (!caps.textModel) {
+          throw new Error('Tidak ditemukan model Gemini yang aktif di akun ini.');
+        }
+        await startStandardCall(apiKey, caps.textModel, withRingback);
+      }
+    } catch (err) {
+      endCall('Gagal memulai panggilan: ' + (err.message || 'Periksa izin mikrofon dan API Key.'));
+    }
+  }
+
+  // ===== JALUR 1: GEMINI LIVE AUDIO REAL-TIME =====
+  async function startLiveCall(apiKey, modelName, apiVersion, withRingback) {
     let minDelayDone = !withRingback;
     let setupDone = false;
 
@@ -856,7 +967,6 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
           }));
         }
 
-        // Jeda singkat 700ms supaya bunyi "klik" tidak memotong sapaan awal AI
         micStartTimer = setTimeout(() => {
           if (!isClosing) startMicStreaming();
         }, 700);
@@ -867,81 +977,76 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       setTimeout(() => { minDelayDone = true; tryCompletePickup(); }, 4200);
     }
 
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-      });
-      ensureAudioCtx();
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+    });
+    ensureAudioCtx();
 
-      const modelName = await findLiveModel(apiKey);
-      const voiceName = localStorage.getItem('polisi_voice') || 'Fenrir';
-      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+    const voiceName = localStorage.getItem('polisi_voice') || 'Fenrir';
+    const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${apiVersion}.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
 
-      ws = new WebSocket(wsUrl);
+    ws = new WebSocket(wsUrl);
 
-      ws.onopen = () => {
-        ws.send(JSON.stringify({
-          setup: {
-            model: modelName,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName }
-                }
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        setup: {
+          model: modelName,
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName }
               }
-            },
-            systemInstruction: {
-              parts: [{ text: buildSystemInstruction() }]
             }
+          },
+          systemInstruction: {
+            parts: [{ text: buildSystemInstruction() }]
           }
-        }));
-      };
-
-      ws.onmessage = async (event) => {
-        if (isClosing) return;
-        let textData = '';
-        if (event.data instanceof Blob) textData = await event.data.text();
-        else textData = event.data;
-
-        let msg;
-        try { msg = JSON.parse(textData); } catch (_) { return; }
-
-        if (msg.setupComplete) {
-          setupDone = true;
-          tryCompletePickup();
-          return;
         }
+      }));
+    };
 
-        const sc = msg.serverContent;
-        if (sc) {
-          if (sc.interrupted) stopAllPlayback();
-          const parts = sc.modelTurn && sc.modelTurn.parts;
-          if (Array.isArray(parts)) {
-            for (const p of parts) {
-              if (p.inlineData && p.inlineData.data && (p.inlineData.mimeType || '').includes('audio/pcm')) {
-                const rateMatch = p.inlineData.mimeType.match(/rate=(\d+)/);
-                const rate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-                playPCM24k(p.inlineData.data, rate);
-              }
+    ws.onmessage = async (event) => {
+      if (isClosing) return;
+      let textData = '';
+      if (event.data instanceof Blob) textData = await event.data.text();
+      else textData = event.data;
+
+      let msg;
+      try { msg = JSON.parse(textData); } catch (_) { return; }
+
+      if (msg.setupComplete) {
+        setupDone = true;
+        tryCompletePickup();
+        return;
+      }
+
+      const sc = msg.serverContent;
+      if (sc) {
+        if (sc.interrupted) stopAllPlayback();
+        const parts = sc.modelTurn && sc.modelTurn.parts;
+        if (Array.isArray(parts)) {
+          for (const p of parts) {
+            if (p.inlineData && p.inlineData.data && (p.inlineData.mimeType || '').includes('audio/pcm')) {
+              const rateMatch = p.inlineData.mimeType.match(/rate=(\d+)/);
+              const rate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+              playPCM24k(p.inlineData.data, rate);
             }
           }
         }
-      };
+      }
+    };
 
-      ws.onerror = () => {
-        if (!isClosing) endCall('Gagal terhubung ke WebSocket Gemini. Cek koneksi internet atau coba Tes API Key.');
-      };
+    ws.onerror = () => {
+      if (!isClosing) endCall('Gagal terhubung ke WebSocket Live Audio. Coba ganti Mode Suara ke "Mode Standar" di Pengaturan API.');
+    };
 
-      ws.onclose = (e) => {
-        if (!isClosing) {
-          const reason = e.reason ? ` - ${e.reason}` : '';
-          endCall(`Panggilan terputus (Kode ${e.code}${reason}).`);
-        }
-      };
-    } catch (err) {
-      endCall('Gagal memulai panggilan: ' + (err.message || 'Izin mikrofon ditolak.'));
-    }
+    ws.onclose = (e) => {
+      if (!isClosing) {
+        const reason = e.reason ? ` - ${e.reason}` : '';
+        endCall(`Panggilan Live terputus (Kode ${e.code}${reason}). Anda bisa mencoba ganti Mode Suara ke "Mode Standar".`);
+      }
+    };
   }
 
   function startMicStreaming() {
@@ -968,6 +1073,158 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     silentGain.connect(audioCtx.destination);
   }
 
+  // ===== JALUR 2: MODE STANDAR (GEMINI FLASH + SUARA CHROME) =====
+  async function startStandardCall(apiKey, textModel, withRingback) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      throw new Error('Browser ini tidak mendukung pengenalan suara mikrofon. Buka menggunakan Google Chrome.');
+    }
+
+    // Minta izin mikrofon terlebih dahulu lalu lepas agar tidak bentrok dengan SpeechRecognition
+    const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    tempStream.getTracks().forEach(t => t.stop());
+
+    chatHistory = [];
+    const waitMs = withRingback ? 4200 : 700;
+
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+    if (isClosing) return;
+
+    isCallConnected = true;
+    stopRingback();
+    playPickupClick();
+    $('callAvatarWrap').classList.remove('pulsing');
+    startDurationTimer();
+
+    const jam = new Date().getHours();
+    const waktu = jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam';
+    const pembuka = `Halo, selamat ${waktu}, dengan kantor Polisi Anak di sini. Ada yang bisa Pak Polisi bantu?`;
+    chatHistory.push({ role: 'model', parts: [{ text: pembuka }] });
+
+    const listenNext = () => {
+      if (isClosing || !isCallConnected || isStandardSpeaking || isStandardBusy) return;
+      if (isMuted) {
+        standardRestartTimer = setTimeout(listenNext, 800);
+        return;
+      }
+      try {
+        recognition = new SR();
+        recognition.lang = 'id-ID';
+        recognition.interimResults = false;
+        recognition.continuous = false;
+
+        recognition.onresult = async (ev) => {
+          const transcript = ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript.trim() : '';
+          if (!transcript || isClosing || isMuted) return;
+          isStandardBusy = true;
+          playHTSound(0.45);
+          try {
+            const reply = await askGeminiFlash(apiKey, textModel, transcript);
+            isStandardBusy = false;
+            if (!isClosing && reply) {
+              speakStandard(reply, () => {
+                standardRestartTimer = setTimeout(listenNext, 450);
+              });
+            } else {
+              standardRestartTimer = setTimeout(listenNext, 500);
+            }
+          } catch (err) {
+            isStandardBusy = false;
+            if (!isClosing) endCall('Gagal mendapat balasan AI: ' + err.message);
+          }
+        };
+
+        recognition.onerror = () => {
+          if (!isClosing && !isStandardSpeaking && !isStandardBusy) {
+            standardRestartTimer = setTimeout(listenNext, 700);
+          }
+        };
+
+        recognition.onend = () => {
+          if (!isClosing && !isStandardSpeaking && !isStandardBusy) {
+            standardRestartTimer = setTimeout(listenNext, 400);
+          }
+        };
+
+        recognition.start();
+      } catch (_) {
+        standardRestartTimer = setTimeout(listenNext, 900);
+      }
+    };
+
+    speakStandard(pembuka, () => {
+      standardRestartTimer = setTimeout(listenNext, 450);
+    });
+  }
+
+  async function askGeminiFlash(apiKey, textModel, userText) {
+    chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+    if (chatHistory.length > 14) chatHistory = chatHistory.slice(-14);
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/${textModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: buildSystemInstruction() }] },
+        contents: chatHistory,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 120
+        }
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = (data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+      throw new Error(detail);
+    }
+    const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
+      .map(p => p.text || '')
+      .join(' ')
+      .replace(/[*#_`]/g, '')
+      .trim();
+
+    if (text) chatHistory.push({ role: 'model', parts: [{ text }] });
+    return text;
+  }
+
+  function speakStandard(text, onDone) {
+    if (!('speechSynthesis' in window) || isClosing) {
+      if (onDone) onDone();
+      return;
+    }
+    isStandardSpeaking = true;
+    setSpeakingUI(true);
+    window.speechSynthesis.cancel();
+
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'id-ID';
+    utter.pitch = 0.78;
+    utter.rate = 0.96;
+
+    const voices = window.speechSynthesis.getVoices();
+    const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id'));
+    if (idVoice) utter.voice = idVoice;
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      isStandardSpeaking = false;
+      setSpeakingUI(false);
+      if (!isClosing && onDone) onDone();
+    };
+
+    utter.onend = finish;
+    utter.onerror = finish;
+    window.speechSynthesis.speak(utter);
+
+    // Pengaman jika browser Android tidak memicu onend
+    const estMs = Math.max(2500, Math.min(12000, text.length * 95));
+    setTimeout(finish, estMs + 2000);
+  }
+
   function startDurationTimer() {
     callSeconds = 0;
     $('callStatusText').textContent = '00:00';
@@ -982,12 +1239,16 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
   function endCall(errorMsg = '') {
     isClosing = true;
     isCallConnected = false;
+    isStandardSpeaking = false;
+    isStandardBusy = false;
     stopRingback();
     stopIncomingRing();
     stopAllPlayback();
 
     if (micStartTimer) { clearTimeout(micStartTimer); micStartTimer = null; }
+    if (standardRestartTimer) { clearTimeout(standardRestartTimer); standardRestartTimer = null; }
     if (durationTimer) { clearInterval(durationTimer); durationTimer = null; }
+    if (recognition) { try { recognition.abort(); } catch (_) {} recognition = null; }
     if (micProcessor) { try { micProcessor.disconnect(); } catch (_) {} micProcessor = null; }
     if (silentGain) { try { silentGain.disconnect(); } catch (_) {} silentGain = null; }
     if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
@@ -1020,7 +1281,8 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     $('inputApiKey').value = key;
     localStorage.setItem('polisi_gemini_key', key);
     localStorage.setItem('polisi_voice', $('inputVoice').value);
-    cachedLiveModel = null;
+    localStorage.setItem('polisi_mode', $('inputMode').value);
+    cachedCapabilities = null;
     showError('');
     loadSettings();
   };
@@ -1032,12 +1294,20 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       showError('Tempel API Key terlebih dahulu sebelum mengetes.');
       return;
     }
-    setStatus('Sedang mengecek API Key ke server Google...', 'warn');
+    setStatus('Sedang memindai semua model di akun Google Anda...', 'warn');
     try {
-      const model = await findLiveModel(key, true);
+      const caps = await detectCapabilities(key, true);
       localStorage.setItem('polisi_gemini_key', key);
       localStorage.setItem('polisi_voice', $('inputVoice').value);
-      setStatus(`Berhasil! Model siap dipakai: ${model.replace('models/', '')}`, 'ok');
+      localStorage.setItem('polisi_mode', $('inputMode').value);
+
+      if (caps.liveModel) {
+        setStatus(`Siap (Live Audio)! Model: ${caps.liveModel.replace('models/', '')} (${caps.liveApiVersion}).`, 'ok');
+      } else if (caps.textModel) {
+        setStatus(`Siap (Mode Standar)! Live Audio belum aktif, otomatis pakai ${caps.textModel.replace('models/', '')}.`, 'ok');
+      } else {
+        setStatus(`API Key valid (${caps.totalModels} model terdeteksi), tetapi tidak ada model percakapan aktif.`, 'err');
+      }
     } catch (err) {
       setStatus('Tes API Key gagal. Lihat pesan error di bawah.', 'err');
       showError(err.message);
