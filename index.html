@@ -302,7 +302,7 @@
 
     <div id="apiStatus" class="status-pill warn">API Key belum diisi. Masukkan di bawah lalu tekan Simpan.</div>
 
-    <!-- PANEL PENGATURAN API -->
+    <!-- PANEL PENGATURAN API & AUDIO -->
     <div id="settingsCard" class="card hidden">
       <label for="inputApiKey">Gemini API Key (Disimpan Lokal di HP Ini Saja)</label>
       <div class="input-row">
@@ -319,9 +319,23 @@
 
       <label for="inputVoice">Karakter Suara Pak Polisi (Mode Live)</label>
       <select id="inputVoice">
-        <option value="Fenrir">Fenrir - Tegas &amp; Berat (Disarankan)</option>
-        <option value="Charon">Charon - Berwibawa &amp; Tenang</option>
-        <option value="Orus">Orus - Ramah &amp; Mengayomi</option>
+        <option value="Fenrir">Fenrir - Paling Berat &amp; Galak (Disarankan)</option>
+        <option value="Charon">Charon - Dalam &amp; Berwibawa</option>
+        <option value="Orus">Orus - Tegas &amp; Mengayomi</option>
+      </select>
+
+      <label for="inputBoost">Penguat Volume Suara Pak Polisi</label>
+      <select id="inputBoost">
+        <option value="1.5">Normal Kencang (1.5x)</option>
+        <option value="2.4">Kencang Loudspeaker (2.4x - Disarankan)</option>
+        <option value="3.2">Maksimal Menggelegar (3.2x)</option>
+      </select>
+
+      <label for="inputRingCount">Jumlah Bunyi "Tuuuut..." Sebelum Diangkat</label>
+      <select id="inputRingCount">
+        <option value="4400">2 Kali Tuuuut (±4,4 detik)</option>
+        <option value="6900">3 Kali Tuuuut (±7 detik - Disarankan)</option>
+        <option value="9400">4 Kali Tuuuut (±9,4 detik)</option>
       </select>
 
       <div class="btn-row">
@@ -334,6 +348,13 @@
     <div class="card">
       <label for="inputChildName">Nama Anak (Opsional)</label>
       <input type="text" id="inputChildName" placeholder="Contoh: Budi / Adik (boleh kosong)" />
+
+      <label for="inputTone">Gaya Bicara Pak Polisi</label>
+      <select id="inputTone">
+        <option value="galak">Tegas &amp; Galak (Bikin Langsung Nurut)</option>
+        <option value="tegas">Tegas &amp; Berwibawa</option>
+        <option value="ramah">Ramah &amp; Menasihati</option>
+      </select>
 
       <label for="inputScenario">Topik Laporan ke Pak Polisi</label>
       <select id="inputScenario">
@@ -361,7 +382,7 @@
       Polisi Nelpon Masuk (Timer 5 Detik)
     </button>
 
-    <div class="version-tag">Polisi Anak PWA • Versi 2.1</div>
+    <div class="version-tag">Polisi Anak PWA • Versi 2.2 (Audio Booster &amp; Anti-Sendat)</div>
   </div>
 
   <!-- LAYAR 2: PANGGILAN MASUK (BERDERING) -->
@@ -501,11 +522,14 @@
   // State aplikasi
   let ws = null;
   let audioCtx = null;
+  let voiceGainNode = null;
+  let voiceCompressor = null;
   let micStream = null;
   let micSource = null;
   let micProcessor = null;
   let silentGain = null;
   let nextPlayTime = 0;
+  let aiSpeakingUntil = 0;
   let activeSources = [];
   let isMuted = false;
   let isCallConnected = false;
@@ -541,10 +565,17 @@
     const savedKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
     const savedVoice = localStorage.getItem('polisi_voice') || 'Fenrir';
     const savedMode = localStorage.getItem('polisi_mode') || 'auto';
+    const savedBoost = localStorage.getItem('polisi_boost') || '2.4';
+    const savedRing = localStorage.getItem('polisi_ring_ms') || '6900';
+    const savedTone = localStorage.getItem('polisi_tone') || 'galak';
     const savedChild = localStorage.getItem('polisi_child') || '';
+
     $('inputApiKey').value = savedKey;
     $('inputVoice').value = savedVoice;
     $('inputMode').value = savedMode;
+    $('inputBoost').value = savedBoost;
+    $('inputRingCount').value = savedRing;
+    $('inputTone').value = savedTone;
     $('inputChildName').value = savedChild;
 
     if (savedKey.length >= 15) {
@@ -569,16 +600,31 @@
     box.classList.remove('hidden');
   }
 
+  // ===== AUDIO CONTEXT + BOOSTER + LIMITER ANTI-SEMBER =====
   function ensureAudioCtx() {
     if (!audioCtx || audioCtx.state === 'closed') {
       const AC = window.AudioContext || window.webkitAudioContext;
       audioCtx = new AC();
+
+      // Jalur penguat suara Pak Polisi + Limiter agar kencang tapi tetap jernih
+      voiceGainNode = audioCtx.createGain();
+      voiceCompressor = audioCtx.createDynamicsCompressor();
+      voiceCompressor.threshold.value = -10;
+      voiceCompressor.knee.value = 12;
+      voiceCompressor.ratio.value = 10;
+      voiceCompressor.attack.value = 0.003;
+      voiceCompressor.release.value = 0.15;
+
+      voiceGainNode.connect(voiceCompressor);
+      voiceCompressor.connect(audioCtx.destination);
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
+    const boostVal = parseFloat(localStorage.getItem('polisi_boost') || '2.4');
+    if (voiceGainNode) voiceGainNode.gain.value = isNaN(boostVal) ? 2.4 : boostVal;
     return audioCtx;
   }
 
-  // ===== EFEK SUARA TELEPON (WEB AUDIO API) =====
+  // ===== EFEK SUARA TELEPON (LEBIH KENCANG & JELAS) =====
   function playSingleTuut() {
     const ctx = ensureAudioCtx();
     const osc = ctx.createOscillator();
@@ -587,11 +633,11 @@
     osc.frequency.value = 425;
     const now = ctx.currentTime;
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
-    gain.gain.setValueAtTime(0.18, now + 1.05);
+    gain.gain.linearRampToValueAtTime(0.45, now + 0.04);
+    gain.gain.setValueAtTime(0.45, now + 1.05);
     gain.gain.linearRampToValueAtTime(0.001, now + 1.15);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(voiceCompressor || ctx.destination);
     osc.start(now);
     osc.stop(now + 1.2);
   }
@@ -599,7 +645,7 @@
   function startRingback() {
     stopRingback();
     playSingleTuut();
-    ringbackTimer = setInterval(playSingleTuut, 2600);
+    ringbackTimer = setInterval(playSingleTuut, 2500);
   }
 
   function stopRingback() {
@@ -613,10 +659,10 @@
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(750, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.06);
-    gain.gain.setValueAtTime(0.22, ctx.currentTime);
+    gain.gain.setValueAtTime(0.32, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(voiceCompressor || ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.08);
   }
@@ -632,10 +678,10 @@
       osc.frequency.value = freq;
       const t = now + i * 0.16;
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+      gain.gain.linearRampToValueAtTime(0.38, t + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(voiceCompressor || ctx.destination);
       osc.start(t);
       osc.stop(t + 0.16);
     });
@@ -652,24 +698,24 @@
     const bufferSize = Math.floor(ctx.sampleRate * 0.24);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.value = 1800;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.32 * volumeScale, ctx.currentTime);
+    gain.gain.setValueAtTime(0.45 * volumeScale, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.24);
-    noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    noise.connect(filter); filter.connect(gain); gain.connect(voiceCompressor || ctx.destination);
     noise.start();
 
     const beep = ctx.createOscillator();
     const bGain = ctx.createGain();
     beep.frequency.value = 1480;
-    bGain.gain.setValueAtTime(0.14 * volumeScale, ctx.currentTime + 0.22);
+    bGain.gain.setValueAtTime(0.22 * volumeScale, ctx.currentTime + 0.22);
     bGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.31);
-    beep.connect(bGain); bGain.connect(ctx.destination);
+    beep.connect(bGain); bGain.connect(voiceCompressor || ctx.destination);
     beep.start(ctx.currentTime + 0.22);
     beep.stop(ctx.currentTime + 0.32);
   }
@@ -685,16 +731,16 @@
     osc.frequency.linearRampToValueAtTime(650, now + 0.9);
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 1800;
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.setValueAtTime(0.12, now + 0.8);
+    filter.frequency.value = 1900;
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.setValueAtTime(0.24, now + 0.8);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.connect(filter); filter.connect(gain); gain.connect(voiceCompressor || ctx.destination);
     osc.start(now);
     osc.stop(now + 0.96);
   }
 
-  // ===== PEMROSESAN AUDIO PCM (MODE LIVE) =====
+  // ===== PEMROSESAN AUDIO PCM (MODE LIVE + JITTER BUFFER ANTI-SENDAT) =====
   function downsampleTo16k(buffer, inputRate) {
     if (inputRate === 16000) return buffer;
     const ratio = inputRate / 16000;
@@ -728,6 +774,7 @@
     activeSources.forEach(src => { try { src.stop(); } catch (_) {} });
     activeSources = [];
     nextPlayTime = 0;
+    aiSpeakingUntil = 0;
     if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
     setSpeakingUI(false);
   }
@@ -735,11 +782,14 @@
   function playPCM24k(base64Data, sampleRate = 24000) {
     if (!audioCtx || isClosing) return;
     if (audioCtx.state === 'suspended') audioCtx.resume();
+
     const bin = atob(base64Data);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const view = new DataView(bytes.buffer);
     const numSamples = Math.floor(bin.length / 2);
+    if (numSamples === 0) return;
+
     const float32 = new Float32Array(numSamples);
     for (let i = 0; i < numSamples; i++) float32[i] = view.getInt16(i * 2, true) / 32768.0;
 
@@ -747,12 +797,17 @@
     ab.copyToChannel(float32, 0);
     const src = audioCtx.createBufferSource();
     src.buffer = ab;
-    src.connect(audioCtx.destination);
+    // Hubungkan ke Penguat Volume + Limiter
+    src.connect(voiceGainNode || audioCtx.destination);
 
     const now = audioCtx.currentTime;
-    if (nextPlayTime < now) nextPlayTime = now + 0.03;
+    // Jitter buffer 220ms saat mulai kalimat baru agar suara tidak tersendat di sinyal HP
+    if (nextPlayTime < now + 0.02) {
+      nextPlayTime = now + 0.22;
+    }
     src.start(nextPlayTime);
     nextPlayTime += ab.duration;
+    aiSpeakingUntil = Math.max(aiSpeakingUntil, nextPlayTime);
     activeSources.push(src);
     setSpeakingUI(true);
 
@@ -767,7 +822,7 @@
     $('callAvatarWrap').classList.toggle('pulsing', speaking);
   }
 
-  // ===== AMBIL SELURUH MODEL (TERMASUK HALAMAN BERIKUTNYA) =====
+  // ===== AMBIL SELURUH MODEL =====
   async function fetchAllModels(apiKey, apiVersion) {
     let all = [];
     let pageToken = '';
@@ -848,39 +903,54 @@
       } catch (_) {}
     }
 
-    cachedCapabilities = {
-      liveModel,
-      liveApiVersion,
-      textModel,
-      totalModels: betaModels.length
-    };
+    cachedCapabilities = { liveModel, liveApiVersion, textModel, totalModels: betaModels.length };
     return cachedCapabilities;
   }
 
   function buildSystemInstruction() {
     const child = $('inputChildName').value.trim();
     const scenario = $('inputScenario').value;
+    const tone = $('inputTone').value;
+
     const scenarioMap = {
-      bebas: 'Dengarkan dulu cerita orang tua tentang perilaku anak, lalu tanggapi dengan alami.',
+      bebas: 'Dengarkan dulu laporan orang tua tentang kenakalan anak, lalu langsung tegur dengan tegas.',
       hp: 'Orang tua melapor karena anaknya main HP terus dan susah berhenti.',
-      makan: 'Orang tua melapor karena anaknya susah makan.',
+      makan: 'Orang tua melapor karena anaknya susah makan dan pilih-pilih makanan.',
       tidur: 'Orang tua melapor karena anaknya susah disuruh tidur.',
-      rewel: 'Orang tua melapor karena anaknya sedang rewel atau tidak mau mendengarkan nasihat.',
+      rewel: 'Orang tua melapor karena anaknya sedang nakal, rewel, atau membantah orang tua.',
       mandi: 'Orang tua melapor karena anaknya susah disuruh mandi.',
-      pujian: 'Orang tua menelepon untuk memberi kabar baik bahwa anaknya hari ini sudah pintar dan menurut. Berikan pujian hangat dan bangga.'
+      pujian: 'Orang tua menelepon untuk memberi kabar baik bahwa anaknya hari ini sudah pintar dan menurut. Berikan pujian bangga khas Pak Polisi.'
     };
-    const childNote = child ? `Nama anak yang sedang dibahas adalah ${child}.` : 'Jika nama anak belum disebut, panggil dengan sebutan "Adik" atau "Nak".';
-    return `Kamu adalah Pak Polisi Anak dari Kantor Polisi Anak 110 Indonesia yang sedang berbicara langsung lewat telepon loudspeaker dengan orang tua dan anaknya.
-Gaya bicara:
-- Bahasa Indonesia lisan yang sangat natural, manusiawi, tegas namun tetap hangat, mendidik, dan tidak menakut-nakuti secara kasar atau mengancam kekerasan/penjara.
-- Bicara singkat dan padat: maksimal 1 sampai 2 kalimat saja setiap giliran agar terasa seperti percakapan telepon sungguhan dan memberi ruang orang tua/anak menyahut.
-- Jangan pakai format markdown, bintang, atau emoji.
-- Tanggap langsung terhadap ucapan orang tua maupun suara anak. Jika anak menjawab atau merengek, ajak bicara langsung dengan sabar dan berwibawa.
-- Jangan pernah menyebutkan bahwa kamu adalah AI atau asisten virtual.
+
+    const toneMap = {
+      galak: `KARAKTER SUARA & SIKAP (WAJIB DIPATUHI):
+- Bicaralah dengan intonasi suara yang SANGAT TEGAS, LANTANG, BERAT, SERIUS, dan GALAK seperti Komandan Polisi Anak yang tidak suka melihat anak nakal membantah orang tua.
+- Jangan terdengar lembek, jangan tertawa, dan jangan terlalu lembut. Pakai penekanan tegas dan berwibawa supaya anak langsung kaget, diam, dan segera menurut pada Ayah/Ibunya.
+- Gunakan kalimat komando disiplin yang kuat, misalnya: "Lho, siapa itu yang berani membantah orang tua?!", "Coba berikan HP-nya ke anaknya, biar Pak Polisi tegur langsung!", "Dengar baik-baik ya, sekarang juga kamu harus nurut! Kalau masih nakal, nama kamu Pak Polisi catat di buku laporan dan nanti Pak Polisi patroli cek langsung ke rumah!"
+- Baru turunkan nada sedikit menjadi bangga JIKA anak sudah berjanji mau menurut.
+- Tetap jaga batas mendidik: jangan memakai kata makian kasar atau ancaman kekerasan fisik.`,
+      tegas: `KARAKTER SUARA & SIKAP:
+- Bicaralah dengan suara berat, tegas, tenang, dan sangat berwibawa seperti petugas polisi disiplin.
+- Minta anak mendengarkan orang tua dengan nada serius namun tetap mendidik.`,
+      ramah: `KARAKTER SUARA & SIKAP:
+- Bicaralah dengan suara ramah, hangat, dan menasihati secara halus namun tetap berwibawa.`
+    };
+
+    const childNote = child
+      ? `Nama anak yang dilaporkan adalah ${child}. Sering sebut namanya dengan tegas agar dia tahu Pak Polisi kenal dia.`
+      : 'Jika nama anak belum disebut, panggil dengan sebutan tegas "Adik" atau "Kamu".';
+
+    return `Kamu adalah Komandan Polisi Anak dari Kantor Polisi Anak 110 Indonesia yang sedang berbicara langsung lewat telepon loudspeaker dengan orang tua dan anaknya.
+${toneMap[tone] || toneMap.galak}
+Aturan percakapan:
+- Gunakan bahasa Indonesia lisan yang 100% alami seperti orang Indonesia asli sedang menelepon.
+- Jawab SINGKAT dan TAJAM: maksimal 1 sampai 2 kalimat pendek tiap giliran agar cepat merespons dan memberi kesempatan orang tua/anak menjawab.
+- Jangan pakai format markdown, tanda bintang, atau emoji.
+- Jangan pernah mengaku sebagai AI atau asisten virtual.
 Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
   }
 
-  // ===== MULAI PANGGILAN (OTOMATIS PILIH LIVE ATAU STANDAR) =====
+  // ===== MULAI PANGGILAN =====
   async function startCall(withRingback) {
     showError('');
     const apiKey = cleanApiKey(localStorage.getItem('polisi_gemini_key'));
@@ -891,9 +961,13 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     }
 
     localStorage.setItem('polisi_child', $('inputChildName').value.trim());
+    localStorage.setItem('polisi_tone', $('inputTone').value);
+
     isClosing = false;
     isCallConnected = false;
     isMuted = false;
+    nextPlayTime = 0;
+    aiSpeakingUntil = 0;
     $('btnMute').classList.remove('active');
     $('labelMute').textContent = 'Bisukan';
 
@@ -941,6 +1015,7 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
 
   // ===== JALUR 1: GEMINI LIVE AUDIO REAL-TIME =====
   async function startLiveCall(apiKey, modelName, apiVersion, withRingback) {
+    const ringMs = parseInt(localStorage.getItem('polisi_ring_ms') || '6900', 10);
     let minDelayDone = !withRingback;
     let setupDone = false;
 
@@ -956,12 +1031,14 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
         if (ws && ws.readyState === WebSocket.OPEN) {
           const jam = new Date().getHours();
           const waktu = jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam';
+          const tone = $('inputTone').value;
+          const openingPrompt = tone === 'galak'
+            ? `Telepon baru saja diangkat pada waktu ${waktu}. Langsung sapa dengan suara LANTANG, BERAT, dan TEGAS seperti komandan polisi menerima laporan darurat: "Halo! Selamat ${waktu}! Kantor Polisi Anak 110 di sini! Ada laporan anak nakal ya? Coba laporkan sekarang!"`
+            : `Telepon baru saja diangkat pada waktu ${waktu}. Langsung angkat telepon dengan sapaan singkat alami khas Pak Polisi Anak, misalnya "Halo, selamat ${waktu}, dengan kantor Polisi Anak 110 di sini, ada laporan apa?"`;
+
           ws.send(JSON.stringify({
             clientContent: {
-              turns: [{
-                role: 'user',
-                parts: [{ text: `Telepon baru saja tersambung pada waktu ${waktu}. Langsung angkat telepon dengan sapaan singkat alami khas Pak Polisi Anak, misalnya "Halo, selamat ${waktu}, dengan kantor Polisi Anak di sini, ada yang bisa Pak Polisi bantu?"` }]
-              }],
+              turns: [{ role: 'user', parts: [{ text: openingPrompt }] }],
               turnComplete: true
             }
           }));
@@ -969,12 +1046,12 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
 
         micStartTimer = setTimeout(() => {
           if (!isClosing) startMicStreaming();
-        }, 700);
+        }, 800);
       }
     };
 
     if (withRingback) {
-      setTimeout(() => { minDelayDone = true; tryCompletePickup(); }, 4200);
+      setTimeout(() => { minDelayDone = true; tryCompletePickup(); }, ringMs);
     }
 
     micStream = await navigator.mediaDevices.getUserMedia({
@@ -1044,7 +1121,7 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     ws.onclose = (e) => {
       if (!isClosing) {
         const reason = e.reason ? ` - ${e.reason}` : '';
-        endCall(`Panggilan Live terputus (Kode ${e.code}${reason}). Anda bisa mencoba ganti Mode Suara ke "Mode Standar".`);
+        endCall(`Panggilan Live terputus (Kode ${e.code}${reason}).`);
       }
     };
   }
@@ -1058,6 +1135,12 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
 
     micProcessor.onaudioprocess = (e) => {
       if (isMuted || isClosing || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+      // ANTI-GEMA & ANTI-SENDAT:
+      // Tahan pengiriman mikrofon selama Pak Polisi sedang berbicara (+ 0.35 detik setelah selesai)
+      // supaya suara loudspeaker tidak memantul balik dan memotong kalimat Pak Polisi sendiri.
+      if (audioCtx.currentTime < aiSpeakingUntil + 0.35) return;
+
       const input = e.inputBuffer.getChannelData(0);
       const down = downsampleTo16k(input, audioCtx.sampleRate);
       const b64 = floatToPCM16Base64(down);
@@ -1080,12 +1163,12 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       throw new Error('Browser ini tidak mendukung pengenalan suara mikrofon. Buka menggunakan Google Chrome.');
     }
 
-    // Minta izin mikrofon terlebih dahulu lalu lepas agar tidak bentrok dengan SpeechRecognition
     const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     tempStream.getTracks().forEach(t => t.stop());
 
     chatHistory = [];
-    const waitMs = withRingback ? 4200 : 700;
+    const ringMs = parseInt(localStorage.getItem('polisi_ring_ms') || '6900', 10);
+    const waitMs = withRingback ? ringMs : 700;
 
     await new Promise(resolve => setTimeout(resolve, waitMs));
     if (isClosing) return;
@@ -1098,7 +1181,10 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
 
     const jam = new Date().getHours();
     const waktu = jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam';
-    const pembuka = `Halo, selamat ${waktu}, dengan kantor Polisi Anak di sini. Ada yang bisa Pak Polisi bantu?`;
+    const tone = $('inputTone').value;
+    const pembuka = tone === 'galak'
+      ? `Halo! Selamat ${waktu}! Kantor Polisi Anak 110 di sini! Ada laporan anak nakal ya? Coba laporkan sekarang!`
+      : `Halo, selamat ${waktu}, dengan kantor Polisi Anak di sini. Ada yang bisa Pak Polisi bantu?`;
     chatHistory.push({ role: 'model', parts: [{ text: pembuka }] });
 
     const listenNext = () => {
@@ -1198,10 +1284,12 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     setSpeakingUI(true);
     window.speechSynthesis.cancel();
 
+    const tone = $('inputTone').value;
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'id-ID';
-    utter.pitch = 0.78;
-    utter.rate = 0.96;
+    utter.volume = 1.0;
+    utter.pitch = tone === 'galak' ? 0.65 : 0.78;
+    utter.rate = tone === 'galak' ? 0.94 : 0.96;
 
     const voices = window.speechSynthesis.getVoices();
     const idVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('id'));
@@ -1220,7 +1308,6 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     utter.onerror = finish;
     window.speechSynthesis.speak(utter);
 
-    // Pengaman jika browser Android tidak memicu onend
     const estMs = Math.max(2500, Math.min(12000, text.length * 95));
     setTimeout(finish, estMs + 2000);
   }
@@ -1282,6 +1369,8 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
     localStorage.setItem('polisi_gemini_key', key);
     localStorage.setItem('polisi_voice', $('inputVoice').value);
     localStorage.setItem('polisi_mode', $('inputMode').value);
+    localStorage.setItem('polisi_boost', $('inputBoost').value);
+    localStorage.setItem('polisi_ring_ms', $('inputRingCount').value);
     cachedCapabilities = null;
     showError('');
     loadSettings();
@@ -1300,6 +1389,8 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
       localStorage.setItem('polisi_gemini_key', key);
       localStorage.setItem('polisi_voice', $('inputVoice').value);
       localStorage.setItem('polisi_mode', $('inputMode').value);
+      localStorage.setItem('polisi_boost', $('inputBoost').value);
+      localStorage.setItem('polisi_ring_ms', $('inputRingCount').value);
 
       if (caps.liveModel) {
         setStatus(`Siap (Live Audio)! Model: ${caps.liveModel.replace('models/', '')} (${caps.liveApiVersion}).`, 'ok');
