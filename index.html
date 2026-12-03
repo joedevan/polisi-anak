@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b141a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Polisi Anak 110</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b141a;
+      color: #f1f5f9;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    .screen {
+      display: none;
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      flex-direction: column;
+    }
+    .screen.active { display: flex; }
+
+    /* MENU SCREEN */
+    #screen-menu {
+      padding: 20px 18px 28px;
+      gap: 14px;
+      background: linear-gradient(180deg, #0f172a 0%, #0b141a 100%);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+      display: grid; place-items: center;
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; }
+    .brand p { font-size: 12px; color: #94a3b8; }
+    .btn-gear {
+      background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+      padding: 8px 12px; border-radius: 10px; font-size: 13px; cursor: pointer;
+    }
+    .card {
+      background: #131f2e;
+      border: 1px solid #243447;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card label { font-size: 12px; color: #94a3b8; font-weight: 600; letter-spacing: 0.3px; }
+    .card input, .card select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b141a;
+      color: #f8fafc;
+      font-size: 14px;
+      outline: none;
+    }
+    .card input:focus, .card select:focus { border-color: #3b82f6; }
+    .status-pill {
+      font-size: 12px; padding: 8px 10px; border-radius: 10px;
+      background: rgba(34,197,94,0.12); color: #86efac; border: 1px solid rgba(34,197,94,0.25);
+    }
+    .status-pill.warn {
+      background: rgba(245,158,11,0.12); color: #fcd34d; border-color: rgba(245,158,11,0.25);
+    }
+    .status-pill.err {
+      background: rgba(239,68,68,0.14); color: #fca5a5; border-color: rgba(239,68,68,0.3);
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 8px 20px rgba(22,163,74,0.28);
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-secondary {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-secondary:active { transform: scale(0.98); }
+    .hidden { display: none !important; }
+    .countdown-box {
+      text-align: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(59,130,246,0.15);
+      border: 1px solid rgba(59,130,246,0.35);
+      font-size: 14px;
+      color: #bfdbfe;
+    }
+
+    /* RINGING & CALL SCREENS */
+    .phone-bg {
+      background: radial-gradient(circle at 50% 22%, #1d3557 0%, #0d1b2a 52%, #070d14 100%);
+      justify-content: space-between;
+      padding: 52px 24px 40px;
+      text-align: center;
+    }
+    .caller-top { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .caller-tag {
+      font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
+      color: #93c5fd; background: rgba(59,130,246,0.15);
+      padding: 4px 12px; border-radius: 999px;
+    }
+    .avatar-wrap {
+      position: relative;
+      width: 126px; height: 126px;
+      margin: 14px 0 8px;
+      display: grid; place-items: center;
+    }
+    .avatar-ring {
+      position: absolute; inset: -8px; border-radius: 50%;
+      border: 2px solid rgba(96,165,250,0.45);
+      opacity: 0;
+    }
+    .pulsing .avatar-ring { animation: pulse 1.6s infinite ease-out; }
+    @keyframes pulse {
+      0% { transform: scale(0.92); opacity: 0.85; }
+      100% { transform: scale(1.32); opacity: 0; }
+    }
+    .avatar {
+      width: 120px; height: 120px; border-radius: 50%;
+      background: linear-gradient(145deg, #1e3a8a, #0f172a);
+      border: 3px solid rgba(255,255,255,0.22);
+      display: grid; place-items: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      position: relative; z-index: 2;
+    }
+    .caller-name { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
+    .caller-sub { font-size: 15px; color: #cbd5e1; min-height: 22px; }
+
+    /* VOICE WAVE */
+    .wave {
+      display: flex; align-items: center; justify-content: center;
+      gap: 5px; height: 28px; margin-top: 6px; opacity: 0.25; transition: opacity 0.2s;
+    }
+    .wave.speaking { opacity: 1; }
+    .wave span {
+      width: 4px; height: 8px; background: #60a5fa; border-radius: 4px;
+    }
+    .wave.speaking span { animation: bar 0.7s infinite ease-in-out alternate; }
+    .wave.speaking span:nth-child(2) { animation-delay: 0.12s; }
+    .wave.speaking span:nth-child(3) { animation-delay: 0.24s; }
+    .wave.speaking span:nth-child(4) { animation-delay: 0.36s; }
+    .wave.speaking span:nth-child(5) { animation-delay: 0.18s; }
+    @keyframes bar {
+      from { height: 6px; }
+      to { height: 26px; }
+    }
+
+    /* INCOMING BUTTONS */
+    .incoming-actions {
+      display: flex; justify-content: space-around; align-items: center; width: 100%;
+      padding-bottom: 14px;
+    }
+    .round-btn-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .round-btn-wrap span { font-size: 13px; color: #cbd5e1; }
+    .round-btn {
+      width: 72px; height: 72px; border-radius: 50%; border: none;
+      display: grid; place-items: center; cursor: pointer; color: #fff;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.35);
+    }
+    .round-btn:active { transform: scale(0.94); }
+    .btn-accept { background: #22c55e; animation: bounce 1.2s infinite; }
+    .btn-decline { background: #ef4444; }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    /* CALL CONTROLS GRID */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px 14px;
+      width: 100%;
+      max-width: 320px;
+      margin: 0 auto 24px;
+    }
+    .ctrl-item {
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+      background: none; border: none; color: #e2e8f0; cursor: pointer;
+    }
+    .ctrl-circle {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(255,255,255,0.11);
+      display: grid; place-items: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .ctrl-item.active .ctrl-circle {
+      background: #f8fafc; color: #0f172a;
+    }
+    .ctrl-item span { font-size: 12px; color: #cbd5e1; }
+    .hangup-wrap { display: flex; justify-content: center; }
+    .btn-hangup {
+      width: 72px; height: 72px; border-radius: 50%; border: none;
+      background: #ef4444; color: #fff; display: grid; place-items: center;
+      cursor: pointer; box-shadow: 0 10px 24px rgba(239,68,68,0.38);
+    }
+    .btn-hangup:active { transform: scale(0.94); }
+  </style>
+</head>
+<body>
+
+  <!-- LAYAR 1: MENU PENGATURAN ORANG TUA -->
+  <div id="screen-menu" class="screen active">
+    <div class="header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2">
+            <path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z"/>
+            <path d="M12 7l1.2 2.5 2.8.4-2 1.9.5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-1.9 2.8-.4z" fill="#facc15"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Polisi Anak 110</h1>
+          <p>Simulasi Panggilan Suara AI</p>
+        </div>
+      </div>
+      <button class="btn-gear" id="btnToggleSettings">Pengaturan API</button>
+    </div>
+
+    <div id="apiStatus" class="status-pill warn">API Key belum diisi. Klik "Pengaturan API" di kanan atas.</div>
+
+    <!-- PANEL PENGATURAN API (TERSEMBUNYI JIKA SUDAH DISIMPAN) -->
+    <div id="settingsCard" class="card hidden">
+      <label for="inputApiKey">Gemini API Key (Disimpan Lokal di HP Ini Saja)</label>
+      <input type="password" id="inputApiKey" placeholder="Tempel kode AIza... di sini" autocomplete="off" />
+      <label for="inputVoice">Karakter Suara Pak Polisi</label>
+      <select id="inputVoice">
+        <option value="Fenrir">Fenrir - Tegas & Berat (Disarankan)</option>
+        <option value="Charon">Charon - Berwibawa & Tenang</option>
+        <option value="Orus">Orus - Ramah & Mengayomi</option>
+      </select>
+      <button class="btn-secondary" id="btnSaveApi">Simpan Pengaturan</button>
+    </div>
+
+    <!-- PANEL SKENARIO -->
+    <div class="card">
+      <label for="inputChildName">Nama Anak (Opsional)</label>
+      <input type="text" id="inputChildName" placeholder="Contoh: Budi / Adik (boleh kosong)" />
+
+      <label for="inputScenario">Topik Laporan ke Pak Polisi</label>
+      <select id="inputScenario">
+        <option value="bebas">Bebas (Polisi dengarkan cerita orang tua dulu)</option>
+        <option value="hp">Main HP terus tidak mau berhenti</option>
+        <option value="makan">Susah makan dan pilih-pilih makanan</option>
+        <option value="tidur">Susah tidur malam / tidak mau tidur siang</option>
+        <option value="rewel">Nakal, rewel, atau tidak mau dengar orang tua</option>
+        <option value="mandi">Susah disuruh mandi</option>
+        <option value="pujian">Mode Pujian (Anak sudah pintar & menurut)</option>
+      </select>
+    </div>
+
+    <div id="errorBox" class="status-pill err hidden"></div>
+    <div id="countdownBox" class="countdown-box hidden"></div>
+
+    <button class="btn-primary" id="btnCallNow">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+      </svg>
+      Telepon Polisi Sekarang
+    </button>
+
+    <button class="btn-secondary" id="btnIncomingTimer">
+      Polisi Nelpon Masuk (Timer 5 Detik)
+    </button>
+  </div>
+
+  <!-- LAYAR 2: PANGGILAN MASUK (BERDERING) -->
+  <div id="screen-incoming" class="screen phone-bg">
+    <div class="caller-top">
+      <div class="caller-tag">Panggilan Masuk • 110</div>
+      <div class="avatar-wrap pulsing">
+        <div class="avatar-ring"></div>
+        <div class="avatar">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.6">
+            <path d="M12 2l8 4v6c0 5.2-3.7 9-8 10.5C7.7 21 4 17.2 4 12V6l8-4z" fill="rgba(250,204,21,0.12)"/>
+            <path d="M12 7.2l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" fill="#facc15"/>
+          </svg>
+        </div>
+      </div>
+      <div class="caller-name">Polisi Anak</div>
+      <div class="caller-sub">Kantor Polisi Anak (110)</div>
+    </div>
+
+    <div class="incoming-actions">
+      <div class="round-btn-wrap">
+        <button class="round-btn btn-decline" id="btnDeclineIncoming" aria-label="Tolak">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" style="transform: rotate(135deg);">
+            <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+          </svg>
+        </button>
+        <span>Tolak</span>
+      </div>
+      <div class="round-btn-wrap">
+        <button class="round-btn btn-accept" id="btnAcceptIncoming" aria-label="Terima">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+          </svg>
+        </button>
+        <span>Terima</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYAR 3: PANGGILAN AKTIF -->
+  <div id="screen-call" class="screen phone-bg">
+    <div class="caller-top">
+      <div class="caller-tag">Saluran Darurat Anak • 110</div>
+      <div class="avatar-wrap" id="callAvatarWrap">
+        <div class="avatar-ring"></div>
+        <div class="avatar">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.6">
+            <path d="M12 2l8 4v6c0 5.2-3.7 9-8 10.5C7.7 21 4 17.2 4 12V6l8-4z" fill="rgba(250,204,21,0.12)"/>
+            <path d="M12 7.2l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" fill="#facc15"/>
+          </svg>
+        </div>
+      </div>
+      <div class="caller-name">Polisi Anak</div>
+      <div class="caller-sub" id="callStatusText">Memanggil...</div>
+      <div class="wave" id="voiceWave">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <div>
+      <div class="controls-grid">
+        <button class="ctrl-item" id="btnMute">
+          <div class="ctrl-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+              <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+            </svg>
+          </div>
+          <span id="labelMute">Bisukan</span>
+        </button>
+
+        <button class="ctrl-item" id="btnHT">
+          <div class="ctrl-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="7" y="7" width="10" height="14" rx="2"/>
+              <path d="M9 7V3M10 11h4M10 15h4"/>
+            </svg>
+          </div>
+          <span>Radio HT</span>
+        </button>
+
+        <button class="ctrl-item active" id="btnSpeaker">
+          <div class="ctrl-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+            </svg>
+          </div>
+          <span>Speaker</span>
+        </button>
+
+        <button class="ctrl-item" id="btnSiren">
+          <div class="ctrl-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M7 18v-5a5 5 0 0110 0v5"/>
+              <path d="M5 18h14M12 2v3M4.9 6.9l2.1 2.1M19.1 6.9L17 9"/>
+            </svg>
+          </div>
+          <span>Sirine</span>
+        </button>
+
+        <button class="ctrl-item" id="btnKeypad">
+          <div class="ctrl-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="7" r="1.7"/><circle cx="17" cy="7" r="1.7"/>
+              <circle cx="7" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="17" cy="12" r="1.7"/>
+              <circle cx="7" cy="17" r="1.7"/><circle cx="12" cy="17" r="1.7"/><circle cx="17" cy="17" r="1.7"/>
+            </svg>
+          </div>
+          <span>Keypad</span>
+        </button>
+
+        <button class="ctrl-item" id="btnHold">
+          <div class="ctrl-circle">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="6" y="5" width="4" height="14" rx="1"/>
+              <rect x="14" y="5" width="4" height="14" rx="1"/>
+            </svg>
+          </div>
+          <span>Tahan</span>
+        </button>
+      </div>
+
+      <div class="hangup-wrap">
+        <button class="btn-hangup" id="btnHangup" aria-label="Tutup Telepon">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" style="transform: rotate(135deg);">
+            <path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // State aplikasi
+  let ws = null;
+  let audioCtx = null;
+  let micStream = null;
+  let micSource = null;
+  let micProcessor = null;
+  let nextPlayTime = 0;
+  let activeSources = [];
+  let isMuted = false;
+  let isCallConnected = false;
+  let isClosing = false;
+  let durationTimer = null;
+  let callSeconds = 0;
+  let ringbackTimer = null;
+  let incomingRingTimer = null;
+  let incomingVibrateTimer = null;
+  let countdownInterval = null;
+  let wakeLock = null;
+  let cachedLiveModel = null;
+
+  // Muat pengaturan tersimpan
+  function loadSettings() {
+    const savedKey = localStorage.getItem('polisi_gemini_key') || '';
+    const savedVoice = localStorage.getItem('polisi_voice') || 'Fenrir';
+    const savedChild = localStorage.getItem('polisi_child') || '';
+    $('inputApiKey').value = savedKey;
+    $('inputVoice').value = savedVoice;
+    $('inputChildName').value = savedChild;
+
+    if (savedKey.startsWith('AIza')) {
+      $('apiStatus').className = 'status-pill';
+      $('apiStatus').textContent = 'API Key tersimpan aman di HP ini. Siap menelepon.';
+      $('settingsCard').classList.add('hidden');
+    } else {
+      $('apiStatus').className = 'status-pill warn';
+      $('apiStatus').textContent = 'API Key belum diisi. Masukkan di bawah lalu tekan Simpan.';
+      $('settingsCard').classList.remove('hidden');
+    }
+  }
+
+  function showScreen(id) {
+    ['screen-menu', 'screen-incoming', 'screen-call'].forEach(s => {
+      $(s).classList.toggle('active', s === id);
+    });
+  }
+
+  function showError(msg) {
+    const box = $('errorBox');
+    if (!msg) { box.classList.add('hidden'); return; }
+    box.textContent = msg;
+    box.classList.remove('hidden');
+  }
+
+  function ensureAudioCtx() {
+    if (!audioCtx || audioCtx.state === 'closed') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  // ===== EFEK SUARA TELEPON (WEB AUDIO API) =====
+  function playSingleTuut() {
+    const ctx = ensureAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 425; // Frekuensi nada sambung telepon Indonesia
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+    gain.gain.setValueAtTime(0.18, now + 1.05);
+    gain.gain.linearRampToValueAtTime(0.001, now + 1.15);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 1.2);
+  }
+
+  function startRingback() {
+    stopRingback();
+    playSingleTuut();
+    ringbackTimer = setInterval(playSingleTuut, 2600);
+  }
+
+  function stopRingback() {
+    if (ringbackTimer) { clearInterval(ringbackTimer); ringbackTimer = null; }
+  }
+
+  function playPickupClick() {
+    const ctx = ensureAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(750, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.06);
+    gain.gain.setValueAtTime(0.22, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.08);
+  }
+
+  function playIncomingRingBurst() {
+    const ctx = ensureAudioCtx();
+    const notes = [659.25, 783.99, 987.77, 783.99];
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = now + i * 0.16;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.16);
+    });
+  }
+
+  function stopIncomingRing() {
+    if (incomingRingTimer) { clearInterval(incomingRingTimer); incomingRingTimer = null; }
+    if (incomingVibrateTimer) { clearInterval(incomingVibrateTimer); incomingVibrateTimer = null; }
+    if (navigator.vibrate) navigator.vibrate(0);
+  }
+
+  function playHTSound() {
+    const ctx = ensureAudioCtx();
+    // Bunyi "krrk..." radio HT + roger beep
+    const bufferSize = ctx.sampleRate * 0.28;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.35, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.28);
+    noise.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    noise.start();
+
+    const beep = ctx.createOscillator();
+    const bGain = ctx.createGain();
+    beep.frequency.value = 1480;
+    bGain.gain.setValueAtTime(0.16, ctx.currentTime + 0.26);
+    bGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.36);
+    beep.connect(bGain); bGain.connect(ctx.destination);
+    beep.start(ctx.currentTime + 0.26);
+    beep.stop(ctx.currentTime + 0.37);
+  }
+
+  function playSirenSound() {
+    const ctx = ensureAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(650, now);
+    osc.frequency.linearRampToValueAtTime(1250, now + 0.45);
+    osc.frequency.linearRampToValueAtTime(650, now + 0.9);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1800;
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.setValueAtTime(0.12, now + 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.96);
+  }
+
+  // ===== PEMROSESAN AUDIO PCM =====
+  function downsampleTo16k(buffer, inputRate) {
+    if (inputRate === 16000) return buffer;
+    const ratio = inputRate / 16000;
+    const outLen = Math.round(buffer.length / ratio);
+    const result = new Float32Array(outLen);
+    let outIdx = 0, inIdx = 0;
+    while (outIdx < outLen) {
+      const nextIn = Math.round((outIdx + 1) * ratio);
+      let sum = 0, count = 0;
+      for (let i = inIdx; i < nextIn && i < buffer.length; i++) { sum += buffer[i]; count++; }
+      result[outIdx++] = count ? sum / count : 0;
+      inIdx = nextIn;
+    }
+    return result;
+  }
+
+  function floatToPCM16Base64(float32) {
+    const buf = new ArrayBuffer(float32.length * 2);
+    const view = new DataView(buf);
+    for (let i = 0; i < float32.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32[i]));
+      view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function stopAllPlayback() {
+    activeSources.forEach(src => { try { src.stop(); } catch (_) {} });
+    activeSources = [];
+    nextPlayTime = 0;
+    setSpeakingUI(false);
+  }
+
+  function playPCM24k(base64Data, sampleRate = 24000) {
+    if (!audioCtx || isClosing) return;
+    const bin = atob(base64Data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const view = new DataView(bytes.buffer);
+    const numSamples = Math.floor(bin.length / 2);
+    const float32 = new Float32Array(numSamples);
+    for (let i = 0; i < numSamples; i++) float32[i] = view.getInt16(i * 2, true) / 32768.0;
+
+    const ab = audioCtx.createBuffer(1, numSamples, sampleRate);
+    ab.copyToChannel(float32, 0);
+    const src = audioCtx.createBufferSource();
+    src.buffer = ab;
+    src.connect(audioCtx.destination);
+
+    const now = audioCtx.currentTime;
+    if (nextPlayTime < now) nextPlayTime = now + 0.03;
+    src.start(nextPlayTime);
+    nextPlayTime += ab.duration;
+    activeSources.push(src);
+    setSpeakingUI(true);
+
+    src.onended = () => {
+      activeSources = activeSources.filter(s => s !== src);
+      if (activeSources.length === 0) setSpeakingUI(false);
+    };
+  }
+
+  function setSpeakingUI(speaking) {
+    $('voiceWave').classList.toggle('speaking', speaking);
+    $('callAvatarWrap').classList.toggle('pulsing', speaking);
+  }
+
+  // ===== CARI MODEL LIVE API AKTIF SECARA OTOMATIS =====
+  async function findLiveModel(apiKey) {
+    if (cachedLiveModel) return cachedLiveModel;
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+      if (!res.ok) throw new Error('API Key tidak valid atau ditolak server.');
+      const data = await res.json();
+      const liveModels = (data.models || []).filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('bidiGenerateContent')
+      );
+      if (liveModels.length > 0) {
+        liveModels.sort((a, b) => {
+          const score = (n) => (n.includes('2.5') && n.includes('native-audio') ? 0 : n.includes('native-audio') ? 1 : n.includes('live') ? 2 : 3);
+          return score(a.name) - score(b.name);
+        });
+        cachedLiveModel = liveModels[0].name;
+        return cachedLiveModel;
+      }
+    } catch (e) {
+      throw e;
+    }
+    return 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+  }
+
+  function buildSystemInstruction() {
+    const child = $('inputChildName').value.trim();
+    const scenario = $('inputScenario').value;
+    const scenarioMap = {
+      bebas: 'Dengarkan dulu cerita orang tua tentang perilaku anak, lalu tanggapi dengan alami.',
+      hp: 'Orang tua melapor karena anaknya main HP terus dan susah berhenti.',
+      makan: 'Orang tua melapor karena anaknya susah makan.',
+      tidur: 'Orang tua melapor karena anaknya susah disuruh tidur.',
+      rewel: 'Orang tua melapor karena anaknya sedang rewel atau tidak mau mendengarkan nasihat.',
+      mandi: 'Orang tua melapor karena anaknya susah disuruh mandi.',
+      pujian: 'Orang tua menelepon untuk memberi kabar baik bahwa anaknya hari ini sudah pintar dan menurut. Berikan pujian hangat dan bangga.'
+    };
+    const childNote = child ? `Nama anak yang sedang dibahas adalah ${child}.` : 'Jika nama anak belum disebut, panggil dengan sebutan "Adik" atau "Nak".';
+    return `Kamu adalah Pak Polisi Anak dari Kantor Polisi Anak 110 Indonesia yang sedang berbicara langsung lewat telepon loudspeaker dengan orang tua dan anaknya.
+Gaya bicara:
+- Bahasa Indonesia lisan yang sangat natural, manusiawi, tegas namun tetap hangat, mendidik, dan tidak menakut-nakuti secara kasar atau mengancam kekerasan/penjara.
+- Bicara singkat dan padat: maksimal 1 sampai 2 kalimat saja setiap giliran agar terasa seperti percakapan telepon sungguhan dan memberi ruang orang tua/anak menyahut.
+- Tanggap langsung terhadap ucapan orang tua maupun suara anak. Jika anak menjawab atau merengek, ajak bicara langsung dengan sabar dan berwibawa.
+- Jangan pernah menyebutkan bahwa kamu adalah AI atau asisten virtual.
+Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
+  }
+
+  // ===== MULAI PANGGILAN LIVE =====
+  async function startCall(withRingback) {
+    showError('');
+    const apiKey = (localStorage.getItem('polisi_gemini_key') || '').trim();
+    if (!apiKey) {
+      showError('Masukkan dan simpan Gemini API Key terlebih dahulu.');
+      $('settingsCard').classList.remove('hidden');
+      return;
+    }
+
+    localStorage.setItem('polisi_child', $('inputChildName').value.trim());
+    isClosing = false;
+    isCallConnected = false;
+    isMuted = false;
+    $('btnMute').classList.remove('active');
+    $('labelMute').textContent = 'Bisukan';
+
+    ensureAudioCtx();
+    showScreen('screen-call');
+    $('callStatusText').textContent = withRingback ? 'Memanggil...' : 'Menyambungkan...';
+    $('callAvatarWrap').classList.add('pulsing');
+
+    if (withRingback) startRingback();
+
+    // Cegah layar HP mati sendiri
+    if ('wakeLock' in navigator) {
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+    }
+
+    let minDelayDone = !withRingback;
+    let setupDone = false;
+
+    const tryCompletePickup = () => {
+      if (isClosing || isCallConnected) return;
+      if (minDelayDone && setupDone) {
+        isCallConnected = true;
+        stopRingback();
+        playPickupClick();
+        $('callAvatarWrap').classList.remove('pulsing');
+        startDurationTimer();
+        startMicStreaming();
+
+        // Pemicu sapaan pembuka Pak Polisi
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          const jam = new Date().getHours();
+          const waktu = jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam';
+          ws.send(JSON.stringify({
+            clientContent: {
+              turns: [{
+                role: 'user',
+                parts: [{ text: `Telepon baru saja tersambung pada waktu ${waktu}. Langsung angkat telepon dengan sapaan singkat alami khas Pak Polisi Anak, misalnya "Halo, selamat ${waktu}, dengan kantor Polisi Anak di sini, ada yang bisa Pak Polisi bantu?"` }]
+              }],
+              turnComplete: true
+            }
+          }));
+        }
+      }
+    };
+
+    if (withRingback) {
+      setTimeout(() => { minDelayDone = true; tryCompletePickup(); }, 4200);
+    }
+
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      });
+
+      const modelName = await findLiveModel(apiKey);
+      const voiceName = localStorage.getItem('polisi_voice') || 'Fenrir';
+      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({
+          setup: {
+            model: modelName,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName }
+                }
+              }
+            },
+            systemInstruction: {
+              parts: [{ text: buildSystemInstruction() }]
+            }
+          }
+        }));
+      };
+
+      ws.onmessage = async (event) => {
+        if (isClosing) return;
+        let textData = '';
+        if (event.data instanceof Blob) textData = await event.data.text();
+        else textData = event.data;
+
+        let msg;
+        try { msg = JSON.parse(textData); } catch (_) { return; }
+
+        if (msg.setupComplete) {
+          setupDone = true;
+          tryCompletePickup();
+          return;
+        }
+
+        const sc = msg.serverContent;
+        if (sc) {
+          if (sc.interrupted) stopAllPlayback();
+          const parts = sc.modelTurn && sc.modelTurn.parts;
+          if (Array.isArray(parts)) {
+            for (const p of parts) {
+              if (p.inlineData && p.inlineData.data && (p.inlineData.mimeType || '').includes('audio/pcm')) {
+                const rateMatch = p.inlineData.mimeType.match(/rate=(\d+)/);
+                const rate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                playPCM24k(p.inlineData.data, rate);
+              }
+            }
+          }
+        }
+      };
+
+      ws.onerror = () => {
+        if (!isClosing) endCall('Gagal terhubung ke server Gemini. Periksa internet atau API Key Anda.');
+      };
+
+      ws.onclose = (e) => {
+        if (!isClosing) {
+          const reason = e.reason ? ` (${e.reason})` : '';
+          endCall(isCallConnected ? '' : `Panggilan terputus sebelum tersambung${reason}. Pastikan API Key aktif.`);
+        }
+      };
+    } catch (err) {
+      endCall('Gagal memulai panggilan: ' + (err.message || 'Izin mikrofon ditolak.'));
+    }
+  }
+
+  function startMicStreaming() {
+    if (!micStream || !audioCtx) return;
+    micSource = audioCtx.createMediaStreamSource(micStream);
+    micProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+    micProcessor.onaudioprocess = (e) => {
+      if (isMuted || isClosing || !ws || ws.readyState !== WebSocket.OPEN) return;
+      const input = e.inputBuffer.getChannelData(0);
+      const down = downsampleTo16k(input, audioCtx.sampleRate);
+      const b64 = floatToPCM16Base64(down);
+      ws.send(JSON.stringify({
+        realtimeInput: {
+          audio: { mimeType: 'audio/pcm;rate=16000', data: b64 }
+        }
+      }));
+    };
+    micSource.connect(micProcessor);
+    micProcessor.connect(audioCtx.destination);
+  }
+
+  function startDurationTimer() {
+    callSeconds = 0;
+    $('callStatusText').textContent = '00:00';
+    durationTimer = setInterval(() => {
+      callSeconds++;
+      const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+      const s = String(callSeconds % 60).padStart(2, '0');
+      $('callStatusText').textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function endCall(errorMsg = '') {
+    isClosing = true;
+    isCallConnected = false;
+    stopRingback();
+    stopIncomingRing();
+    stopAllPlayback();
+
+    if (durationTimer) { clearInterval(durationTimer); durationTimer = null; }
+    if (micProcessor) { try { micProcessor.disconnect(); } catch (_) {} micProcessor = null; }
+    if (micSource) { try { micSource.disconnect(); } catch (_) {} micSource = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+    if (wakeLock) { try { wakeLock.release(); } catch (_) {} wakeLock = null; }
+
+    showScreen('screen-menu');
+    if (errorMsg) showError(errorMsg);
+  }
+
+  // ===== EVENT TOMBOL =====
+  $('btnToggleSettings').onclick = () => {
+    $('settingsCard').classList.toggle('hidden');
+  };
+
+  $('btnSaveApi').onclick = () => {
+    const key = $('inputApiKey').value.trim();
+    if (!key.startsWith('AIza')) {
+      showError('Format API Key kurang tepat (biasanya diawali AIza...).');
+      return;
+    }
+    localStorage.setItem('polisi_gemini_key', key);
+    localStorage.setItem('polisi_voice', $('inputVoice').value);
+    cachedLiveModel = null;
+    showError('');
+    loadSettings();
+  };
+
+  $('btnCallNow').onclick = () => startCall(true);
+
+  $('btnIncomingTimer').onclick = () => {
+    showError('');
+    const apiKey = (localStorage.getItem('polisi_gemini_key') || '').trim();
+    if (!apiKey) {
+      showError('Masukkan dan simpan Gemini API Key terlebih dahulu.');
+      $('settingsCard').classList.remove('hidden');
+      return;
+    }
+    ensureAudioCtx();
+    if (countdownInterval) clearInterval(countdownInterval);
+    let sisa = 5;
+    $('countdownBox').classList.remove('hidden');
+    $('countdownBox').textContent = `Pak Polisi akan menelepon dalam ${sisa} detik...`;
+
+    countdownInterval = setInterval(() => {
+      sisa--;
+      if (sisa > 0) {
+        $('countdownBox').textContent = `Pak Polisi akan menelepon dalam ${sisa} detik...`;
+      } else {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        $('countdownBox').classList.add('hidden');
+        showScreen('screen-incoming');
+        playIncomingRingBurst();
+        incomingRingTimer = setInterval(playIncomingRingBurst, 1900);
+        if (navigator.vibrate) {
+          navigator.vibrate([450, 200, 450]);
+          incomingVibrateTimer = setInterval(() => navigator.vibrate([450, 200, 450]), 1900);
+        }
+      }
+    }, 1000);
+  };
+
+  $('btnDeclineIncoming').onclick = () => {
+    stopIncomingRing();
+    showScreen('screen-menu');
+  };
+
+  $('btnAcceptIncoming').onclick = () => {
+    stopIncomingRing();
+    startCall(false);
+  };
+
+  $('btnHangup').onclick = () => endCall();
+
+  $('btnMute').onclick = () => {
+    isMuted = !isMuted;
+    $('btnMute').classList.toggle('active', isMuted);
+    $('labelMute').textContent = isMuted ? 'Dibisukan' : 'Bisukan';
+  };
+
+  $('btnHT').onclick = () => playHTSound();
+  $('btnSiren').onclick = () => playSirenSound();
+  $('btnKeypad').onclick = () => playPickupClick();
+  $('btnHold').onclick = () => $('btnHold').classList.toggle('active');
+
+  loadSettings();
+</script>
+</body>
+</html>
