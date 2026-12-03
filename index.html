@@ -937,9 +937,9 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
   $('btnSaveApi').onclick = () => {
     const key = $('inputApiKey').value.trim();
     if (!key.startsWith('AIza')) {
-      showError('Format API Key kurang tepat (biasanya diawali AIza...).');
-      return;
-    }
+  showError('Format API Key kurang tepat (biasanya diawali AIza...).');
+  return;
+}
     localStorage.setItem('polisi_gemini_key', key);
     localStorage.setItem('polisi_voice', $('inputVoice').value);
     cachedLiveModel = null;
