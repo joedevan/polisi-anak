@@ -269,7 +269,7 @@
     <!-- PANEL PENGATURAN API (TERSEMBUNYI JIKA SUDAH DISIMPAN) -->
     <div id="settingsCard" class="card hidden">
       <label for="inputApiKey">Gemini API Key (Disimpan Lokal di HP Ini Saja)</label>
-      <input type="password" id="inputApiKey" placeholder="Tempel kode AIza... di sini" autocomplete="off" />
+      <input type="password" id="inputApiKey" placeholder="Tempel kode ... di sini" autocomplete="off" />
       <label for="inputVoice">Karakter Suara Pak Polisi</label>
       <select id="inputVoice">
         <option value="Fenrir">Fenrir - Tegas & Berat (Disarankan)</option>
@@ -474,7 +474,7 @@
     $('inputVoice').value = savedVoice;
     $('inputChildName').value = savedChild;
 
-    if (savedKey.startsWith('AIza')) {
+    if (savedKey.startsWith('')) {
       $('apiStatus').className = 'status-pill';
       $('apiStatus').textContent = 'API Key tersimpan aman di HP ini. Siap menelepon.';
       $('settingsCard').classList.add('hidden');
@@ -936,8 +936,8 @@ Konteks saat ini: ${childNote} ${scenarioMap[scenario] || ''}`;
 
   $('btnSaveApi').onclick = () => {
     const key = $('inputApiKey').value.trim();
-    if (!key.startsWith('AIza')) {
-  showError('Format API Key kurang tepat (biasanya diawali AIza...).');
+    if (key.length < 20) {
+  showError('API Key belum lengkap. Pastikan menyalin seluruh kuncinya.');
   return;
 }
     localStorage.setItem('polisi_gemini_key', key);
